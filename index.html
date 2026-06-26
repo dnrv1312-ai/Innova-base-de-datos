@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Innova - Base de Datos</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f4f9; color: #333; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h2 { border-bottom: 2px solid #333; padding-bottom: 5px; margin-top: 25px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        button { background-color: #007bff; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        button:hover { background-color: #0056b3; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        table, th, td { border: 1px solid #ddd; }
+        th, td { padding: 10px; text-align: left; }
+        th { background-color: #f8f9fa; font-weight: bold; }
+        .hidden { display: none; }
+        .mensaje { font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Innova S.A. - Panel de Control</h1>
+    
+    <div id="auth-section">
+        <h2>Iniciar Sesión / Registrar Usuario</h2>
+        <div class="form-group">
+            <label>Nombre Completo (Solo para crear cuenta):</label>
+            <input type="text" id="auth-nombre" placeholder="Ej. Juan Pérez">
+        </div>
+        <div id="msg-registro" class="mensaje"></div>
+        <div class="form-group" style="margin-top: 15px;">
+            <label>Correo Electrónico:</label>
+            <input type="email" id="auth-email" placeholder="correo@innova.com">
+        </div>
+        <div class="form-group">
+            <label>Contraseña:</label>
+            <input type="password" id="auth-password" placeholder="******">
+        </div>
+        <button onclick="login()">Iniciar Sesión</button>
+        <button onclick="registrar()" style="background-color: #28a745;">Crear Usuario Nuevo</button>
+        <div id="auth-mensaje" class="mensaje" style="color: red;"></div>
+    </div>
+
+    <div id="main-section" class="hidden">
+        <h2>Bienvenido al Sistema, <span id="user-display" style="color: #007bff;"></span></h2>
+        <button onclick="logout()" style="background-color: #dc3545;">Cerrar Sesión</button>
+        
+        <h2>Datos de la Base de Datos (Tabla Productos)</h2>
+        <table id="tabla-productos">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nombre del Producto</th>
+                    <th>Categoría</th>
+                    <th>Precio</th>
+                    <th>Stock Disponible</th>
+                </tr>
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // ==========================================================
+    // CAMBIA ESTOS DOS VALORES CON TUS DATOS REALES DE SUPABASE
+    // ==========================================================
+    const SUPABASE_URL = "https://gxjudtxjseyckhdqnalt.supabase.co/rest/v1/";
+    const SUPABASE_KEY = "sb_publishable_lI3k5hjtDdr6Q8hk7cQ8Gw_Otc1oox6";
+    // ==========================================================
+
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function registrar() {
+        const nombre = document.getElementById('auth-nombre').value;
+        const email = document.getElementById('auth-email').value;
+        const password = document.getElementById('auth-password').value;
+        const msgAuth = document.getElementById('auth-mensaje');
+        const msgReg = document.getElementById('msg-registro');
+        
+        msgAuth.innerText = "";
+        msgReg.innerText = "";
+
+        if(!nombre || !email || !password) {
+            msgAuth.innerText = "Por favor, llena todos los campos para registrarte.";
+            return;
+        }
+
+        const { error } = await _supabase.from('usuarios').insert([{ nombre, email, password }]);
+        
+        if (error) {
+            msgAuth.innerText = "Error al registrar: " + error.message;
+        } else {
+            msgReg.style.color = "green";
+            msgReg.innerText = "¡Usuario creado con éxito! Ya puedes iniciar sesión abajo.";
+            document.getElementById('auth-nombre').value = "";
+        }
+    }
+
+    async function login() {
+        const email = document.getElementById('auth-email').value;
+        const password = document.getElementById('auth-password').value;
+        const msgAuth = document.getElementById('auth-mensaje');
+        
+        msgAuth.innerText = "";
+
+        if(!email || !password) {
+            msgAuth.innerText = "Ingresa tu correo y contraseña.";
+            return;
+        }
+
+        const { data, error } = await _supabase.from('usuarios').select('*').eq('email', email).eq('password', password).maybeSingle();
+        
+        if (error || !data) {
+            msgAuth.innerText = "Usuario o contraseña incorrectos.";
+        } else {
+            document.getElementById('auth-section').classList.add('hidden');
+            document.getElementById('main-section').classList.remove('hidden');
+            document.getElementById('user-display').innerText = data.nombre;
+            cargarProductos();
+        }
+    }
+
+    async function cargarProductos() {
+        const { data, error } = await _supabase.from('productos').select('*');
+        if (!error) {
+            const tbody = document.querySelector('#tabla-productos tbody');
+            tbody.innerHTML = "";
+            data.forEach(prod => {
+                tbody.innerHTML += `<tr>
+                    <td>${prod.id}</td>
+                    <td>${prod.nombre_producto}</td>
+                    <td>${prod.categoria}</td>
+                    <td>$${prod.precio}</td>
+                    <td>${prod.stock} u.</td>
+                </tr>`;
+            });
+        }
+    }
+
+    function logout() {
+        document.getElementById('auth-section').classList.remove('hidden');
+        document.getElementById('main-section').classList.add('hidden');
+        document.getElementById('auth-email').value = "";
+        document.getElementById('auth-password').value = "";
+        document.getElementById('msg-registro').innerText = "";
+    }
+</script>
+</body>
+</html>
